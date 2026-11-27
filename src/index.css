@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #07070b;
+    color: #f1f5f9;
+    font-family:
+      "Inter",
+      -apple-system,
+      BlinkMacSystemFont,
+      "PingFang SC",
+      "Microsoft YaHei",
+      "Segoe UI",
+      sans-serif;
+  }
+}
+
+/* Subtle dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.ambient-glow {
+  background:
+    radial-gradient(circle at 60% 36%, rgba(99, 102, 241, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 30% 72%, rgba(16, 185, 129, 0.04) 0%, transparent 40%),
+    #0a0b12;
+}
