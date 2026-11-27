@@ -2,6 +2,13 @@
   "name": "local-dialog",
   "private": true,
   "version": "1.0.0",
+  "description": "安全的 WebRTC 点对点内网大文件与多媒体传输助手 (Cloudflare Pages)",
+  "author": "lains",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/lains-public/local-dialog.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite --host",
