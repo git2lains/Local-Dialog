@@ -9,10 +9,17 @@ import {
   FileText,
   Film,
   Image as ImageIcon,
+  Share2,
   X,
 } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import type { ChatMessage } from '../types/chat.ts';
+import {
+  canSystemShareFile,
+  canSystemShareText,
+  shareFileViaSystem,
+  shareTextViaSystem,
+} from '../lib/shareTarget.ts';
 import {
   copyText,
   formatBytes,
@@ -24,7 +31,7 @@ import {
 interface MessageBubbleProps {
   message: ChatMessage;
   onCancelTransfer: (fileId: string) => void;
-  onPreviewImage: (src: string, filename: string) => void;
+  onPreviewImage: (src: string, filename: string, rawFile?: File) => void;
 }
 
 function getFileIcon(name: string, category: string) {
@@ -109,6 +116,16 @@ export function MessageBubble({
               isSelf ? 'text-white/70' : 'text-slate-500'
             }`}
           >
+            {canSystemShareText() && message.text && (
+              <button
+                type="button"
+                onClick={() => void shareTextViaSystem(message.text ?? '')}
+                className="opacity-70 hover:opacity-100 inline-flex items-center gap-1 cursor-pointer"
+                title="系统分享 / 隔空投送"
+              >
+                <Share2 className="w-3 h-3" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void handleCopyText()}
@@ -152,7 +169,9 @@ export function MessageBubble({
             <img
               src={file.objectUrl}
               alt={file.name}
-              onClick={() => onPreviewImage(file.objectUrl!, file.name)}
+              onClick={() =>
+                onPreviewImage(file.objectUrl!, file.name, file.rawFile)
+              }
               className="w-full max-h-64 object-cover cursor-zoom-in hover:opacity-95 transition-opacity"
             />
           </div>
@@ -237,15 +256,28 @@ export function MessageBubble({
             )}
 
             {isCompleted && file.objectUrl && (
-              <button
-                type="button"
-                onClick={() => triggerDownload(file.objectUrl!, file.name)}
-                title="下载文件"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-violet-600/90 hover:bg-violet-500 text-white text-[11px] font-medium transition-colors shrink-0 cursor-pointer"
-              >
-                <Download className="w-3 h-3" />
-                <span>下载</span>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {file.rawFile && canSystemShareFile(file.rawFile) && (
+                  <button
+                    type="button"
+                    onClick={() => void shareFileViaSystem(file.rawFile!)}
+                    title="调起系统分享（隔空投送 / 快传 / 存入相册）"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-slate-100 text-[11px] font-medium transition-colors cursor-pointer"
+                  >
+                    <Share2 className="w-3 h-3" />
+                    <span>分享</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => triggerDownload(file.objectUrl!, file.name)}
+                  title="下载文件"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-violet-600/90 hover:bg-violet-500 text-white text-[11px] font-medium transition-colors cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>下载</span>
+                </button>
+              </div>
             )}
           </div>
 

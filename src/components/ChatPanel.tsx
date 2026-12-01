@@ -37,7 +37,7 @@ interface ChatPanelProps {
   onCancelTransfer: (fileId: string) => void;
   onClearHistory: () => void;
   onDisconnect: () => void;
-  onPreviewImage: (src: string, filename: string) => void;
+  onPreviewImage: (src: string, filename: string, rawFile?: File) => void;
   onOpenSidebarMobile: () => void;
 }
 

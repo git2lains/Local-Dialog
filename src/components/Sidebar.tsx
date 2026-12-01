@@ -7,6 +7,7 @@ import {
   Loader2,
   QrCode,
   Radio,
+  Share2,
   Signal,
   Wifi,
 } from 'lucide-react';
@@ -29,6 +30,9 @@ interface SidebarProps {
   serverOnline: boolean;
   onOpenRoomModal: () => void;
   onOpenManualModal: () => void;
+  onOpenSystemShareModal: () => void;
+  isPwaInstalled: boolean;
+  canPromptInstall: boolean;
   onConnectPeer: (peer: PeerInfo) => void;
   className?: string;
 }
@@ -46,6 +50,9 @@ export function Sidebar({
   serverOnline,
   onOpenRoomModal,
   onOpenManualModal,
+  onOpenSystemShareModal,
+  isPwaInstalled,
+  canPromptInstall,
   onConnectPeer,
   className = '',
 }: SidebarProps) {
@@ -213,6 +220,22 @@ export function Sidebar({
           >
             <Link2 className="w-4 h-4 text-slate-400" />
             <span>手动输入对端 ID 连接</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSystemShareModal}
+            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-[#10111a]/70 hover:bg-[#171825] border border-white/[0.06] hover:border-violet-500/30 text-slate-300 text-xs font-medium transition-all cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5 text-violet-400" />
+            <span>
+              {isPwaInstalled
+                ? '系统快传指南 (已就绪)'
+                : '接入系统分享 / 快传面板'}
+            </span>
+            {!isPwaInstalled && canPromptInstall && (
+              <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse" />
+            )}
           </button>
         </div>
       </div>

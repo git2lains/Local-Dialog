@@ -15,7 +15,13 @@ export interface FileAttachment {
   speedBps: number;
   status: TransferStatus;
   objectUrl?: string;
+  rawFile?: File;
   error?: string;
+}
+
+export interface PendingShareBatch {
+  texts: string[];
+  files: File[];
 }
 
 export interface ChatMessage {

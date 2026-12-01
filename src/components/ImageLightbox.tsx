@@ -1,14 +1,21 @@
-import { Download, X } from 'lucide-react';
+import { Download, Share2, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { canSystemShareFile, shareFileViaSystem } from '../lib/shareTarget.ts';
 import { triggerDownload } from '../lib/utils.ts';
 
 interface ImageLightboxProps {
   src: string;
   filename: string;
+  rawFile?: File;
   onClose: () => void;
 }
 
-export function ImageLightbox({ src, filename, onClose }: ImageLightboxProps) {
+export function ImageLightbox({
+  src,
+  filename,
+  rawFile,
+  onClose,
+}: ImageLightboxProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -30,6 +37,17 @@ export function ImageLightbox({ src, filename, onClose }: ImageLightboxProps) {
           {filename}
         </span>
         <div className="flex items-center gap-2">
+          {rawFile && canSystemShareFile(rawFile) && (
+            <button
+              type="button"
+              onClick={() => void shareFileViaSystem(rawFile)}
+              title="系统分享（存入相册 / 隔空投送）"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-slate-100 transition-colors cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>系统分享</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => triggerDownload(src, filename)}

@@ -1,4 +1,5 @@
 import type { DeviceType } from '../../shared/types.ts';
+import { ensureShareableMimeType } from '../../shared/shareHelpers.ts';
 import type {
   ChatMessage,
   ConnectedPeer,
@@ -298,6 +299,7 @@ export class P2PSession {
         speedBps: 0,
         status: 'transferring',
         objectUrl: previewUrl,
+        rawFile: file,
       };
 
       this.callbacks.onMessageAdd({
@@ -558,10 +560,17 @@ export class P2PSession {
           transfer.currentBatch = [];
         }
 
+        const resolvedMimeType = ensureShareableMimeType(
+          transfer.name,
+          transfer.mimeType,
+        );
         const blob = new Blob(transfer.blobParts, {
-          type: transfer.mimeType || 'application/octet-stream',
+          type: resolvedMimeType,
         });
         const objectUrl = URL.createObjectURL(blob);
+        const rawFile = new File([blob], transfer.name, {
+          type: resolvedMimeType,
+        });
         transfer.blobParts = [];
         this.incomingTransfers.delete(packet.fileId);
 
@@ -576,6 +585,7 @@ export class P2PSession {
                   speedBps: 0,
                   status: 'completed',
                   objectUrl,
+                  rawFile,
                 },
               }
             : msg,

@@ -5,7 +5,13 @@ import type {
   ConnectedPeer,
   ConnectionStats,
   ConnectionStatus,
+  PendingShareBatch,
 } from './types/chat.ts';
+import { usePwaInstall } from './lib/pwaInstall.ts';
+import {
+  consumeIncomingShares,
+  consumeUrlShareFallback,
+} from './lib/shareTarget.ts';
 import { SignalingClient } from './lib/signalingClient.ts';
 import {
   detectDeviceProfile,
@@ -19,6 +25,7 @@ import { ImageLightbox } from './components/ImageLightbox.tsx';
 import { ManualConnectModal } from './components/ManualConnectModal.tsx';
 import { RoomModal } from './components/RoomModal.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
+import { SystemShareModal } from './components/SystemShareModal.tsx';
 
 const PEER_ID_STORAGE_KEY = 'local_dialog_peer_id_v1';
 const DEVICE_NAME_STORAGE_KEY = 'local_dialog_device_name_v1';
@@ -70,16 +77,24 @@ export default function App() {
   });
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pendingShare, setPendingShare] = useState<PendingShareBatch | null>(
+    null,
+  );
   const [autoDownload, setAutoDownload] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [systemShareModalOpen, setSystemShareModalOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<{
     src: string;
     filename: string;
+    rawFile?: File;
   } | null>(null);
+
+  const { isStandalone, canPromptInstall, platformHint, promptInstall } =
+    usePwaInstall();
 
   const signalingRef = useRef<SignalingClient | null>(null);
   const sessionRef = useRef<P2PSession | null>(null);
@@ -99,6 +114,119 @@ export default function App() {
     }
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
+
+  const sendSharedBatch = useCallback((batch: PendingShareBatch) => {
+    const session = sessionRef.current;
+    if (!session) return false;
+    for (const text of batch.texts) {
+      session.sendText(text);
+    }
+    if (batch.files.length > 0) {
+      session.sendFiles(batch.files);
+    }
+    return true;
+  }, []);
+
+  const ingestSharedBatch = useCallback(
+    (batch: PendingShareBatch) => {
+      if (batch.texts.length === 0 && batch.files.length === 0) return;
+
+      if (statusRef.current === 'connected' && sessionRef.current) {
+        sendSharedBatch(batch);
+        const parts: string[] = [];
+        if (batch.files.length > 0) parts.push(`${batch.files.length} 个文件`);
+        if (batch.texts.length > 0) parts.push(`${batch.texts.length} 条文本`);
+        showToast(`已通过系统分享发送 ${parts.join('和')}`);
+        return;
+      }
+
+      setPendingShare((prev) => ({
+        texts: [...(prev?.texts ?? []), ...batch.texts],
+        files: [...(prev?.files ?? []), ...batch.files],
+      }));
+      showToast('已导入系统分享内容，连接设备后将自动发送');
+    },
+    [sendSharedBatch, showToast],
+  );
+
+  // Consume incoming Web Share Target payloads on launch, SW message, or launchQueue
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const searchParams = new URLSearchParams(window.location.search);
+    if (searchParams.get('share-target') === 'error') {
+      showToast('读取系统分享内容失败，请重试');
+    }
+
+    const urlFallback = consumeUrlShareFallback();
+    if (urlFallback) {
+      ingestSharedBatch(urlFallback);
+    }
+
+    const pullIndexedDbShares = () => {
+      void consumeIncomingShares().then((batch) => {
+        if (batch.texts.length > 0 || batch.files.length > 0) {
+          ingestSharedBatch(batch);
+        }
+      });
+    };
+
+    pullIndexedDbShares();
+
+    const onSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string } | null;
+      if (data?.type === 'LOCAL_DIALOG_SHARE_READY') {
+        pullIndexedDbShares();
+      }
+    };
+
+    const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : null;
+    sw?.addEventListener('message', onSwMessage);
+
+    const winWithLaunch = window as Window & {
+      launchQueue?: {
+        setConsumer: (
+          cb: (params: {
+            files?: Array<{ getFile?: () => Promise<File> }>;
+          }) => void,
+        ) => void;
+      };
+    };
+
+    winWithLaunch.launchQueue?.setConsumer((params) => {
+      if (params?.files && params.files.length > 0) {
+        void Promise.all(
+          params.files
+            .filter((h) => typeof h?.getFile === 'function')
+            .map((h) => h.getFile!()),
+        )
+          .then((files) => {
+            if (files.length > 0) {
+              ingestSharedBatch({ texts: [], files });
+            }
+          })
+          .catch(() => {
+            // Ignore file handle errors
+          });
+      }
+      pullIndexedDbShares();
+    });
+
+    return () => {
+      sw?.removeEventListener('message', onSwMessage);
+    };
+  }, [ingestSharedBatch, showToast]);
+
+  // Auto-dispatch pending shared content once P2P connection becomes active
+  useEffect(() => {
+    if (status !== 'connected' || !pendingShare || !sessionRef.current) {
+      return;
+    }
+    const batch = pendingShare;
+    setPendingShare(null);
+    sendSharedBatch(batch);
+    showToast('连接成功，正在自动发送系统分享内容');
+  }, [pendingShare, sendSharedBatch, showToast, status]);
 
   const revokeMessageUrls = useCallback((list: ChatMessage[]) => {
     for (const m of list) {
@@ -455,6 +583,9 @@ export default function App() {
         serverOnline={serverOnline}
         onOpenRoomModal={handleOpenRoomModal}
         onOpenManualModal={() => setManualModalOpen(true)}
+        onOpenSystemShareModal={() => setSystemShareModalOpen(true)}
+        isPwaInstalled={isStandalone}
+        canPromptInstall={canPromptInstall}
         onConnectPeer={(peer) =>
           void connectToPeer(peer.id, {
             id: peer.id,
@@ -494,6 +625,12 @@ export default function App() {
                 setMobileSidebarOpen(false);
                 setManualModalOpen(true);
               }}
+              onOpenSystemShareModal={() => {
+                setMobileSidebarOpen(false);
+                setSystemShareModalOpen(true);
+              }}
+              isPwaInstalled={isStandalone}
+              canPromptInstall={canPromptInstall}
               onConnectPeer={(peer) => {
                 setMobileSidebarOpen(false);
                 void connectToPeer(peer.id, {
@@ -524,8 +661,8 @@ export default function App() {
             }
             onClearHistory={handleClearHistory}
             onDisconnect={handleDisconnect}
-            onPreviewImage={(src, filename) =>
-              setLightboxImage({ src, filename })
+            onPreviewImage={(src, filename, rawFile) =>
+              setLightboxImage({ src, filename, rawFile })
             }
             onOpenSidebarMobile={() => setMobileSidebarOpen(true)}
           />
@@ -535,6 +672,17 @@ export default function App() {
             pairingTargetLabel={pairingPeer?.name}
             onCancelPairing={() => teardownSession('idle')}
             onOpenSidebarMobile={() => setMobileSidebarOpen(true)}
+            pendingShare={pendingShare}
+            onClearPendingShare={() => setPendingShare(null)}
+            discoveredPeers={discoveredPeers}
+            onConnectPeer={(peer) =>
+              void connectToPeer(peer.id, {
+                id: peer.id,
+                name: peer.name,
+                deviceType: peer.deviceType,
+              })
+            }
+            onOpenRoomModal={handleOpenRoomModal}
           />
         )}
       </main>
@@ -562,10 +710,20 @@ export default function App() {
         onAcceptOfflineAnswer={handleAcceptOfflineAnswer}
       />
 
+      <SystemShareModal
+        open={systemShareModalOpen}
+        isStandalone={isStandalone}
+        canPromptInstall={canPromptInstall}
+        platformHint={platformHint}
+        onInstall={promptInstall}
+        onClose={() => setSystemShareModalOpen(false)}
+      />
+
       {lightboxImage && (
         <ImageLightbox
           src={lightboxImage.src}
           filename={lightboxImage.filename}
+          rawFile={lightboxImage.rawFile}
           onClose={() => setLightboxImage(null)}
         />
       )}

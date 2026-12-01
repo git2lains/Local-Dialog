@@ -16,7 +16,9 @@
     "typecheck": "tsc -b",
     "preview:pages": "npm run build && wrangler pages dev ./dist --port 8788",
     "deploy": "npm run build && wrangler pages deploy ./dist",
-    "test:signal": "node --experimental-strip-types tests/verify-signaling.mts"
+    "test:signal": "node --experimental-strip-types tests/verify-signaling.mts",
+    "test:share": "node --experimental-strip-types tests/verify-share.mts",
+    "test": "npm run test:signal && npm run test:share"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

@@ -24,6 +24,10 @@
   - **图片传输**：气泡内联缩略图预览、点击全屏灯箱查看原图，支持 `Ctrl+V` 直接粘贴剪贴板截图发送。
   - **音视频传输**：接收完成后直接在聊天气泡内调用原生 HTML5 `<video>` / `<audio>` 播放器预览。
   - **大文件流式分片**：采用双通道架构（`chat-control` 控制通道 + `file-transfer` 二进制通道），64 KB 分片懒读取、`bufferedAmountLowThreshold` 背压流控与分段 `Blob` 聚合防内存溢出，支持实时速率/进度展示、取消传输、全窗口拖拽发送及“自动保存”开关。
+- **系统原生分享面板双向接入（零侵入 PWA 快传）**
+  - **入站快传（系统分享 → Local Dialog）**：通过 Web App Manifest `share_target` 与 Service Worker + IndexedDB 本地暂存，将应用安装到主屏幕后即可在 Android（小米 / OPPO / vivo / Chrome / Edge）及桌面系统「分享」菜单中直接选择 **Local Dialog** 投送原图、视频、文档与文本，不经任何服务器中转。
+  - **出站快传（Local Dialog → AirDrop / 系统分享 / 相册）**：接收完成的媒体与文本消息支持零拷贝调起 `Web Share API`，在 iPhone / iPad 上可一键“隔空投送 (AirDrop)”或“存储图像”至相册，在 Android / 鸿蒙设备上可直接调起系统互传面板。
+  - **离线应用外壳**：Service Worker 采用 Network-First 策略缓存静态资源，配合 `LD1:` 离线连接码在无外网纯热点环境下也可打开使用。
 
 ---
 
@@ -43,14 +47,20 @@ Local-Dialog/
 ├── migrations/
 │   └── 0001_init.sql          # 可选 Cloudflare D1 数据库表结构
 ├── public/
-│   ├── _headers               # Cloudflare Pages 安全响应头
-│   └── _redirects             # SPA 路由回退配置
+│   ├── icons/                 # PWA 多尺寸 PNG / SVG 应用图标
+│   ├── _headers               # Cloudflare Pages 安全响应头与 PWA 缓存策略
+│   ├── _redirects             # SPA 路由回退配置
+│   ├── manifest.webmanifest   # PWA 清单与 Web Share Target 配置
+│   └── sw.js                  # 零侵入 Service Worker（系统分享拦截 + 离线外壳）
 ├── shared/
+│   ├── shareHelpers.ts        # 分享文本拼接与 MIME 推断纯函数
 │   ├── signalingCore.ts       # 运行时无关的信令核心与 TTL/ACK 管理
 │   └── types.ts               # 前后端共享类型定义
 ├── src/
-│   ├── components/            # 侧边栏、对话面板、气泡、灯箱与配对弹窗
+│   ├── components/            # 侧边栏、对话面板、气泡、灯箱、配对与系统分享弹窗
 │   ├── lib/
+│   │   ├── pwaInstall.ts      # Service Worker 注册与 PWA 安装提示 Hook
+│   │   ├── shareTarget.ts     # IndexedDB 系统分享消费与 Web Share API 封装
 │   │   ├── signalingClient.ts # /api/signal 轮询 + BroadcastChannel 混合信令客户端
 │   │   ├── utils.ts           # 设备识别、非 HTTPS 兼容 UUID/剪贴板、SDP 编解码
 │   │   └── webrtc.ts          # WebRTC 双通道 P2P 会话与流式分片引擎
@@ -58,6 +68,7 @@ Local-Dialog/
 │   ├── App.tsx                # 应用主状态协调与路由参数处理
 │   └── index.css              # Tailwind v4 样式与深色主题定制
 ├── tests/
+│   ├── verify-share.mts       # 系统分享、MIME 推断与 PWA 清单单元测试
 │   └── verify-signaling.mts   # 信令核心单元测试
 ├── vite.config.ts             # Vite 配置与本地 /api/signal 开发中间件
 └── wrangler.toml              # Cloudflare Pages 部署与可选 D1 绑定配置
