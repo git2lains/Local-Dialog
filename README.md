@@ -134,3 +134,9 @@ npx wrangler d1 migrations apply local-dialog-db
 ## 开源协议
 
 本项目基于 [MIT License](./LICENSE) 开源，署名 **lains**。
+
+---
+
+## 作者主页
+
+- 个人网站：[https://git2lains.github.io/personal-site](https://git2lains.github.io/personal-site)
