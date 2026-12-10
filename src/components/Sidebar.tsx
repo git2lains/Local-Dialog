@@ -125,7 +125,15 @@ export function Sidebar({
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-0.5">
-            安全的点对点大文件传输助手
+            by{' '}
+            <a
+              href="https://git2lains.github.io/personal-site"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#7c8cff] hover:text-[#9b8cff] hover:underline underline-offset-2 transition-colors"
+            >
+              lains
+            </a>
           </p>
         </div>
 
